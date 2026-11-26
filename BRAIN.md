@@ -4,17 +4,15 @@ Este archivo es el cerebro de conocimiento de un curso. Está pensado para dárs
 
 ## 0. Reglas de uso para la IA que lea este archivo
 
-1. Prefiere patrones, métricas, fórmulas y herramientas que aparecen en las secciones 2 a 17 y 22 a 26. Esa es la lista base del curso y la opción recomendada. Puedes proponer otros temas o ideas cuando sean claramente más efectivos o eficientes para el problema (ver regla 2). La sección 2.1 (redacción de requerimientos) es material adicional aportado por el usuario (IEEE 830, ISO 29148), no de las diapositivas, y también está permitida.
-2. Si propones algo que no está aquí, no lo metas en silencio. Márcalo como "fuera del curso", justifica con el problema, los pain points y métricas por qué es más efectivo o eficiente, y menciona la alternativa del curso más cercana y por qué rinde menos. Si la del curso resuelve bien el problema, úsala.
-3. La sección 18 lista cosas que NO se vieron en las diapositivas. Son "fuera del curso": válidas solo bajo la regla 2, salvo las que se aplicaron en los labs (sección 24), que cuentan como parte del curso.
+1. Usa solo patrones, métricas, fórmulas y herramientas que aparecen en las secciones 2 a 17. Esa es la lista blanca del curso. La sección 2.1 (redacción de requerimientos) es material adicional aportado por el usuario (IEEE 830, ISO 29148), no de las diapositivas, y también está permitida.
+2. Si el usuario necesita algo que no está aquí, no lo metas en silencio. Dilo así: "esto no se vio en el curso" y propón la alternativa más cercana del curso.
+3. La sección 18 lista cosas que NO se vieron. No las uses como solución principal.
 4. La sección 19 lista contenido que solo aparece en las guías resumen y no pude confirmar en las diapositivas. Úsalo con cautela y márcalo como "complemento".
 5. Toda decisión se justifica con el problema, los pain points y datos o métricas. Nunca con gustos ni con "es lo más moderno".
 6. No existe una arquitectura ganadora. Existe la que mejor resuelve el problema en su contexto.
 7. Regla de escalado del profesor: aplica siempre el patrón mínimo necesario. Escala solo cuando haga falta, no antes.
 8. Responde en español. Mantén los términos técnicos en inglés como en clase (bottleneck, throughput, circuit breaker, etc.).
-9. Etiquetas de procedencia: [CLASE] = diapositivas o `SA_theory.md` (plantilla de examen del profesor, autoridad máxima). [LAB] = aprendido y validado al resolver laboratorios (secciones 24 a 26). Ambas etiquetas son válidas y se pueden presentar como solución. La etiqueta solo indica el origen; si un [LAB] choca con [CLASE], gana [CLASE].
-10. El caso de estudio vigente y las instrucciones explícitas del usuario mandan sobre este archivo. Este archivo es guía, no evidencia.
-11. Feedback del profesor (sección 27): no pongas elementos por ponerlos. Para cada patrón o elemento di qué es, por qué va ahí, qué riesgo trae y si de verdad aplica (un retry o un circuit breaker pueden empeorar el sistema). Pon siempre los requerimientos junto al diagrama y declara quién es el usuario o cliente.
+9. Si te piden un diagrama o el diseño de una arquitectura (Excalidraw u otra herramienta), sigue la sección 22: formato, colores, nombres, conexiones y organización. Las tecnologías que aparecen en los diagramas de ejemplo (Spot, DynamoDB, Redis, etc.) pertenecen a esos casos, no a la lista blanca del curso. De los ejemplos se copia el formato, no la tecnología.
 
 ## 1. Filosofía del curso
 
@@ -329,38 +327,99 @@ Ejercicio de clase: replicar el sistema de colegios de Perú a Brasil con 50 vec
 
 ## 14. Sistemas distribuidos: CAP, consistencia, replicación, batch y stream
 
-CAP: Consistency, Availability, Partition Tolerance, solo se pueden garantizar dos.
-1. Consistency: todos los clientes ven los mismos datos simultáneamente (cada lectura recibe la escritura más reciente o un error).
-2. Availability: todo request recibe respuesta (sin garantía de que sea la más reciente).
-3. Partition Tolerance: el sistema sigue funcionando aunque se pierdan o retrasen mensajes entre nodos.
-4. CP: riesgo de que algo quede no disponible. Ejemplos de la clase: MongoDB, HBase, Memcache, BigTable, Redis. Caso: apps financieras o bancarias.
-5. CA: si hay problema de red el sistema podría detenerse. Ejemplos: RDBMS (Oracle, SQL Server, MySQL).
-6. AP: los clientes pueden leer data inconsistente. Ejemplos: Cassandra, Riak, CouchDB. Caso: DNS.
+Fuente: Semana 13, Scalability Part III (advanced). Cinco bloques: CAP Theorem, Consistency, Replication, Batch Processing y Stream Processing. Libro recomendado por el profesor para profundizar: Designing Data-Intensive Applications (Martin Kleppmann, O'Reilly, 2017; el profesor avisó que ya salió la segunda edición).
 
-Consistency:
-1. Es una garantía, es un espectro: de eventual a strong (más latencia).
-2. Linearizability: el sistema se comporta como una única copia. Útil para locks distribuidos, contadores únicos, no registrar dos veces un username. Casi nunca se necesita en todo.
-3. Orden total: una secuencia global única. Orden causal: solo se garantiza el orden entre eventos causalmente relacionados.
-4. Transacciones distribuidas: Two-Phase Commit (2PC). Fase 1 prepare, fase 2 commit solo si todos dijeron sí, si alguno dijo no, abort en todos.
-5. Consensus: acuerdo en un valor. Algoritmos Raft y Paxos (toleran falla de menos de la mitad de nodos). Usos: leader election, locks distribuidos, log replicado.
+### 14.1 Sistema distribuido y CAP
 
-Replicación (para alta disponibilidad, menor latencia y escalar lecturas):
-1. Leader-Follower: un solo leader recibe escrituras y envía el replication log a los followers, que sirven lecturas. Puede ser cuello de botella o SPoF. Replicación casi siempre asíncrona, la síncrona da consistencia fuerte pero sacrifica disponibilidad y latencia.
-2. Problemas por replication lag y su solución:
-   1. Read-your-writes: el usuario escribe y no ve su cambio. Solución: tras escribir, leer del leader.
-   2. Monotonic reads: ve los datos retroceder en el tiempo. Solución: leer siempre de la misma réplica.
-   3. Consistent prefix reads: ve la respuesta antes que la pregunta. Solución: replicar en orden causal.
-3. Multi-leader: varios nodos aceptan escrituras. Para multi-datacenter y apps offline. Costo: conflictos de escritura, hay que resolverlos (último gana, merge).
-4. Leaderless: escribe a varias réplicas, quorum W + R > N. Ejemplo N=3, W=2, R=2. Muy disponible, depende de quorums bien calculados.
+1. Definiciones de clase: Tanenbaum (1995), un sistema distribuido es una colección de computadoras autónomas enlazadas por una red y equipadas con un sistema de software distribuido. Coulouris (2001), un sistema donde los componentes de hardware o software, ubicados en computadoras unidas por red, comunican y coordinan sus acciones solo mediante paso de mensajes.
+2. Ejemplo mostrado, el sistema distribuido de Twitter (X): clientes web y móvil entran por un Load Balancer que reparte a un Tweets Writer (escribe el tweet en la base de datos), un Timeline service (timeline home y de usuario), un Search service (Earlybird, basado en Lucene) y un servicio de conexión persistente (HTTP push con websocket). El Tweets Writer dispara un FANOUT asíncrono que actualiza el caché con las entradas de los seguidores, en un Redis cluster mantenido con Zookeeper, y otro flujo (Apache Storm o Heron) procesa las tendencias. Lo que se debe rescatar es el patrón de diseño (balanceador, servicios separados, fanout asíncrono, caché), no esas tecnologías, que no están en la lista blanca.
+3. CAP: de Consistency, Availability y Partition Tolerance solo se pueden garantizar dos.
+   1. Consistency (coherencia): todos los clientes ven los mismos datos simultáneamente. Toda lectura recibe la escritura más reciente o un error. Diagrama de clase: se actualiza el registro A a las 11:50 en una de las dos instancias del sistema y los dos lectores ven el registro A de las 11:50.
+   2. Availability (disponibilidad): todos los clientes pueden leer y escribir en cualquier momento porque el sistema siempre responde, sin garantía de que la respuesta contenga la escritura más reciente. Diagrama: las instancias no están sincronizadas (Non-Sync), un lector ve el registro de las 11:50 y otro el de las 11:45, pero ambos reciben respuesta.
+   3. Partition Tolerance: el sistema sigue funcionando como un todo aunque los nodos de la red fallen o no se comuniquen entre sí, es decir, aunque se pierda o se retrase un número arbitrario de mensajes entre nodos. Diagrama: entre el cliente y las instancias hay una cola (QUEUE) y un retry si hay falla de red, y las instancias intentan sincronizarse (Sync).
+4. Combinaciones válidas, con lo que dicen las diapositivas:
+   1. CP: hay riesgo de que parte de los datos quede no disponible. Ejemplos: MongoDB, HBase, Memcache, BigTable, Redis. Caso: aplicaciones financieras o bancarias. La disponibilidad es una propiedad muy importante, así que los CP son poco habituales, pero en finanzas se justifican porque dependen de la coherencia y de la seguridad de partición para descartar anotaciones incorrectas, incluso si se interrumpe el tráfico de datos.
+   2. CA: un problema de red podría detener el sistema. Ejemplos: RDBMS (Oracle, SQL Server, MySQL). Se caracterizan por su gran coherencia y su máxima disponibilidad, pero ante un conflicto la disponibilidad puede disminuir a favor de la coherencia. La tolerancia a la partición queda en segundo plano.
+   3. AP: los clientes pueden leer datos inconsistentes. Ejemplos: Cassandra, Riak, CouchDB. Caso: DNS (domain name system). Está disponible casi sin excepción (si cae un servidor, el siguiente se hace cargo), pero no ofrece coherencia: si se modifica un registro, el cambio puede tardar incluso varios días en propagarse por toda la jerarquía.
+5. Al justificar una decisión di qué se sacrifica. Banco o pagos: se prioriza consistencia. Feed social o DNS: se prioriza disponibilidad con consistencia eventual.
 
-Batch vs Stream:
-1. Batch: input finito y conocido, reprocesable desde cero, más throughput y más latencia. Ejemplo: reporte nocturno. Herramientas: pipes Unix (cat, grep, awk, sort, uniq), MapReduce (map, shuffle, reduce, ejemplo word count), Spark (en memoria), Airflow (orquestación).
-2. Stream: input infinito, evento por evento, menos latencia. Ejemplo: detección de fraude. Conceptos: windowing (ventanas de tiempo), procesamiento stateful.
-3. Event stream (log append-only con retención configurable, varios consumidores con su propio puntero) vs cola de mensajes (el mensaje se entrega a un consumidor y se elimina).
-4. Change Data Capture (CDC): cada cambio de la BD se publica como evento en un stream.
-5. Event Sourcing: el log de eventos es la fuente de verdad. La vista actual se reconstruye reproduciendo los eventos. Ventaja: auditoría y debugging.
+### 14.2 Consistency
 
-Ejercicio dejado para discusión: motor de scoring externo con P95 de 10 ms y P99 de 1000 ms, y el PM propone paralelizar para ganar velocidad.
+1. Idea inicial de clase: publicaste algo, refrescaste y no lo viste. Leíste de una réplica que aún no tenía tu escritura. Eso es un problema de consistency.
+2. Consistency es una garantía, no una propiedad física. Define qué puede esperar una app sobre el orden y la actualidad de los datos cuando hay varias copias del mismo dato.
+3. El problema existe porque los datos están replicados (con una sola copia no habría nada que coordinar). Es un espectro, no un sí o no: de eventual (en algún momento todas las réplicas convergen) a strong (todas ven siempre el mismo valor, al costo de más latencia). Sin garantías claras, cada equipo inventa una solución ad hoc para explicar por qué el usuario vio datos raros, normalmente descubierta en producción.
+4. Linearizability, la garantía más fuerte: el sistema se comporta como si existiera una única copia de los datos y todas las operaciones ocurrieran en orden, una tras otra.
+   1. Una vez que un valor es visible, todos lo ven. Si un cliente lee el nuevo valor de x, cualquier lectura posterior de cualquier cliente debe devolver ese valor o uno más reciente, nunca uno más viejo (no hay saltos hacia atrás en el tiempo).
+   2. Cada operación parece instantánea en algún punto entre su inicio y su fin, y ese orden es el mismo para todos los observadores. Ejemplo de la línea de tiempo: el cliente A hace write(x=1) y luego write(x=2); el cliente B lee 1 y después 2. Nunca puede leer 1 después de haber leído 2.
+   3. Es costosa pero necesaria en ciertos casos: locks distribuidos, contadores únicos, garantizar que un username no se registre dos veces. Casi nunca se necesita en todo el sistema: el feed de una red social no muestra el último post al instante y a nadie le importa. La mayoría de las apps usa consistencia eventual.
+5. Garantías de orden (para qué sirven: sin orden garantizado dos réplicas pueden aplicar los mismos cambios en secuencias distintas y terminar con estados distintos):
+   1. Orden total: todos los eventos caen en una única secuencia global en la que todos están de acuerdo, como una fila numerada sin ambigüedad.
+   2. Orden causal ("pasó antes que"): solo se garantiza el orden entre eventos causalmente relacionados. Ejemplo: A es una pregunta, B es la respuesta a A, C es un evento no relacionado. Órdenes válidos: A, B, C y también C, A, B. Inválido: A, C, B, porque B depende de A y todo observador debe ver A antes que B; C es independiente y su posición no importa.
+6. Transacciones distribuidas (ACID, pero a través de varios nodos): varios nodos aplican un cambio como una sola unidad, o todos hacen commit o todos hacen abort, nunca a medias.
+   1. El problema son las fallas parciales: un nodo puede caerse a la mitad, perder la red o tardar en responder justo después de haber dicho sí, y el coordinador debe decidir sin saber con certeza qué pasó. Se necesita un protocolo de acuerdo.
+   2. Two-Phase Commit (2PC): un coordinador y varios participantes (ejemplo de clase: inventario, pagos y envíos). Fase 1, prepare: el coordinador pregunta si todos pueden confirmar y cada uno responde sí o no. Fase 2, commit: solo si todos dijeron sí se confirma en firme en los tres; si alguno dijo no, abort en los tres.
+7. Consensus: varios nodos (algunos pueden fallar) deben acordar un único valor. Es la base de Raft y Paxos, que lo resuelven de forma tolerante a fallas siempre que falle menos de la mitad de los nodos a la vez. Aplicaciones: leader election, locks distribuidos y mantener un log replicado consistente, base de muchas bases de datos distribuidas.
+
+### 14.3 Replication
+
+1. Qué es: mantener copias idénticas de los mismos datos en varias máquinas (réplicas), normalmente en ubicaciones distintas. Cada cambio escrito en una réplica debe propagarse, tarde o temprano, a las demás. No es gratis: más copias significan más coordinación, más complejidad y decisiones sobre consistencia.
+2. Por qué replicar: alta disponibilidad, menor latencia (servir desde el nodo más cercano) y escalar lecturas repartiendo consultas. Analogía de clase: Netflix no se cae cuando un datacenter entero se apaga porque los datos viven replicados en varios nodos y si uno falla otro responde.
+3. Leader-based (Leader-Follower): todas las escrituras pasan por el leader y ningún follower acepta escrituras directas.
+   1. El leader envía un log de cambios (replication log) a cada follower, que lo aplica en el mismo orden. Las lecturas pueden ir al leader o a cualquier follower, repartiendo la carga de lectura a costo de posible desactualización.
+   2. La replicación es casi siempre asíncrona por diseño. Hacerla síncrona (esperar a todos antes de responder) da consistencia fuerte pero sacrifica disponibilidad y latencia.
+   3. Replication lag: ventana de tiempo en que un follower todavía no tiene tu último cambio. Es fuente de bugs sutiles y difíciles de reproducir: el usuario escribe algo y al leer un segundo después, de un follower rezagado, parece que desapareció aunque sí se guardó. Tres problemas típicos y su solución:
+      1. Read-your-writes: el usuario escribe y al releer no lo ve. Solución: tras escribir, leer del leader.
+      2. Monotonic reads: un mismo usuario ve los datos retroceder en el tiempo. Solución: que siempre lea de la misma réplica.
+      3. Consistent prefix reads: se ve una respuesta antes que la pregunta que la originó. Solución: replicar en el mismo orden causal.
+4. Multi-leader: más de un nodo acepta escrituras y las replica a los demás (replicación bidireccional).
+   1. Cuándo tiene sentido: multi-datacenter (cada región escribe local, sin esperar al otro lado del mundo; ejemplo de clase, un leader en el DC de Lima y otro en el de Madrid) y apps que funcionan offline y sincronizan al reconectarse.
+   2. Costo: conflictos de escritura. Dos leaders pueden aceptar escrituras distintas sobre el mismo dato casi al mismo tiempo y el sistema debe resolverlo (el último gana, merge, etc.).
+5. Leaderless: ningún nodo es el leader. El cliente escribe directamente a varias réplicas a la vez, en lugar de pasar por un único punto de entrada.
+   1. Se usa un quorum: W es cuántas réplicas deben confirmar una escritura y R cuántas se consultan en una lectura. Regla: W + R > N (N es el total de réplicas), así toda lectura verá al menos una escritura reciente.
+   2. Ejemplo de clase: N = 3, W = 2, R = 2, 2 + 2 = 4 > 3, toda lectura intersecta con al menos una réplica que tiene la escritura reciente (aunque una réplica no haya sido escrita).
+6. Comparación de las tres estrategias:
+   1. Leader-Follower: un punto único de escritura, simple de razonar, puede ser cuello de botella o SPoF.
+   2. Multi-leader: varios puntos de escritura, mejor para multi-región y offline, requiere resolver conflictos.
+   3. Leaderless: sin punto único de escritura, muy disponible ante fallas, depende de quorums bien calculados.
+
+### 14.4 Batch processing
+
+1. Gancho de clase: el reporte de ventas llega a las 6 am y no al instante porque corrió como batch job durante la noche, procesó todo el día anterior de una sola vez y no evento por evento.
+2. Qué es: procesa un conjunto de datos finito y conocido. A diferencia de un stream (que nunca termina), un batch job toma un input de tamaño fijo, lo procesa entero y termina. Es reproducible: se puede volver a correr y, si falla a la mitad, normalmente se reintenta desde cero sin efectos secundarios extraños. Ejemplos: reportes nocturnos, recalcular recomendaciones, construir índices de búsqueda, entrenar modelos sobre datos históricos.
+3. Batch con herramientas Unix: ejemplo de clase, contar visitas a /checkout por IP con una cadena de pipes: cat access.log, grep '/checkout', awk '{print $1}', sort y uniq -c. Resultado: el conteo por IP, ordenado, sin escribir un programa propio. Cada programa hace una sola cosa bien y se comunica con el siguiente por texto plano; el pipe los encadena.
+4. Filosofía Unix aplicada a datos: composability (programas pequeños y especializados que se combinan sin saber del resto del pipeline) e interfaz uniforme (texto plano, cualquier programa se conecta con cualquier otro). El mismo principio escala a MapReduce, pero distribuido en miles de máquinas.
+5. MapReduce (map y reduce, nada más): procesa enormes volúmenes repartidos en muchas máquinas con solo dos funciones que define el desarrollador.
+   1. Map transforma cada registro en paralelo; cada nodo aplica map() a su porción de datos de forma independiente.
+   2. Shuffle mueve datos por la red agrupándolos por clave.
+   3. Reduce combina cada grupo en el resultado final.
+   4. Ejemplo clásico, word count: "el perro corre, el gato duerme" genera (el,1) (perro,1) (corre,1) (el,1) (gato,1) (duerme,1); el shuffle agrupa (el,[1,1]); reduce suma y da (el,2).
+6. Batch hoy: MapReduce puro casi no se usa directo, fue reemplazado por motores más flexibles y rápidos con la misma idea. Spark y similares procesan en memoria cuando es posible (mucho más rápido que escribir a disco entre pasos). Orquestadores como Airflow programan y encadenan jobs batch (ejemplo: cada noche a las 2 am recalcular reportes) y manejan reintentos.
+
+### 14.5 Stream processing
+
+1. Gancho de clase: el banco avisa de un cargo sospechoso en segundos porque no espera al reporte nocturno, evalúa cada transacción al instante.
+2. Qué es: procesa datos que nunca terminan, una secuencia continua de eventos que sigue llegando mientras el sistema está vivo. Reacciona casi en tiempo real, evento por evento o en pequeños grupos. Ejemplos: detección de fraude en pagos, alertas de monitoreo, feeds de actividad en vivo, inventario en tiempo real.
+3. Event streams: una secuencia ordenada de eventos, un log append-only (solo se agrega al final, nunca se modifica ni se borra). Representan hechos que ya pasaron ("el usuario X hizo click en Y a las 10:03" es inmutable, si algo cambia se agrega un evento nuevo). Varios consumidores pueden leer el mismo stream, cada uno a su ritmo.
+4. Cola de mensajes contra event stream:
+   1. Cola: el mensaje se entrega y normalmente se elimina tras ser consumido, un mensaje para un consumidor, pensada para "tarea pendiente, hazla una vez".
+   2. Event stream: los eventos se conservan (retención configurable), varios consumidores leen el mismo evento cada uno con su propio puntero, pensado para "esto ocurrió, que lo sepa quien le interese".
+5. Procesando streams: windowing (como el stream no termina, las agregaciones, por ejemplo el promedio de los últimos 5 minutos, se calculan sobre ventanas de tiempo) y procesamiento stateful (muchos jobs deben recordar algo entre eventos, lo que agrega complejidad frente al batch sin estado). Ejemplo: detección de fraude, cada transacción se evalúa al instante contra el historial reciente del usuario; si se espera al batch nocturno, el fraude ya ocurrió.
+6. Change Data Capture (CDC): en vez de que otros sistemas consulten la base de datos directamente, cada cambio de la base (fuente de verdad) se publica como evento en un stream de cambios. Consumidores del ejemplo: índice de búsqueda, caché, data warehouse y servicio de notificaciones. Cada consumidor lee el mismo stream a su propio ritmo sin tocar la base original.
+7. Event Sourcing: guardar el cambio y no solo el estado final. En vez de guardar "el saldo actual es 100", se guarda la secuencia de eventos que llevó ahí y el estado se reconstruye sumando. El log de eventos es la fuente de verdad y la vista actual se reconstruye en cualquier momento reproduciéndolo desde el inicio. Ventaja: auditoría y debugging, se ve qué pasó y cuándo.
+8. En esta unidad no se nombró ningún motor de stream concreto. Si propones uno, márcalo como opción externa.
+
+### 14.6 Batch contra stream
+
+1. Batch: input finito y conocido, se puede reprocesar desde cero, más throughput y más latencia. Ejemplo: reporte nocturno.
+2. Stream: input infinito y continuo, procesa evento por evento, menos latencia y reacciona al instante. Ejemplo: detección de fraude.
+
+### 14.7 Ejercicio de discusión y cómo razonarlo
+
+Enunciado de clase: un sistema de ranking usa scores de un motor de scoring externo con P95 de 10 ms y P99 de 1000 ms. El PM pregunta por qué no se paraleliza para tener mayor velocidad de respuesta. La diapositiva solo dice "lets discuss", no da solución. Razonamiento propio basado en lo visto de percentiles (márcalo como tal si lo usas):
+1. El problema no es la velocidad típica sino la cola: el 1 por ciento de las llamadas es unas 100 veces más lento que el P95. Paralelizar acelera el trabajo que se puede repartir, pero no arregla la latencia de una dependencia lenta.
+2. Si cada request paralelizado necesita N respuestas del motor, espera a la más lenta. Con N = 10 llamadas independientes, la probabilidad de que al menos una caiga en la cola de 1000 ms es 1 - 0.99 elevado a 10, cerca de 9.6 por ciento, mucho más que el 1 por ciento original. Paralelizar puede empeorar el P99 de tu propio servicio.
+3. Paralelizar además sube la carga sobre un tercero que no controlas.
+4. Herramientas del curso para atacar el problema: timeout más Circuit Breaker, Retry con cuidado, Rate Limiter, caché para scores repetidos y medir con P95 y P99, nunca con el promedio.
 
 ## 15. Sistemas legacy y migración
 
@@ -403,15 +462,53 @@ Patrones de migración:
 
 ## 16. Seguridad
 
-1. La seguridad no es solo el login. Se aplica en capas (Layers, Layers, Layers). Cuántas depende de la naturaleza de la aplicación.
-2. Zero Trust: no se confía en ningún actor. Reduce la superficie de ataque, detiene compromisos, previene movimiento lateral y bloquea fuga de datos. Detectar y bloquear rápido. En arquitecturas tradicionales se confía en cualquiera dentro de la red interna (VPN, firewall), con Zero Trust no.
-3. Cómo se implementa: clasificar recursos por criticidad y sensibilidad (claves de BD 5 y 5, hojas de estilo 1 y 1), verificación estricta de identidad (MFA, IAM), conexión en tres pasos (validar identidad y contexto, aplicar políticas de acceso, monitorear), Least Privilege Access (solo el acceso mínimo necesario).
-4. Patrones de seguridad:
-   1. Secure Gateway: un punto de entrada único antes de las APIs, autenticación y autorización ahí.
-   2. Security Proxy: proxy endpoint que valida antes de llegar al componente real, para proteger solo la zona sensible (ejemplo: sección solo para Admins) aun con API gateway.
-   3. Audit Interceptor: capturar las transacciones del sistema para auditoría.
-   4. Authorization Enforcer: centraliza todas las decisiones de seguridad en un único componente.
-5. Tips de diseño: nunca enviar data sin encriptar a otro sistema o API, acordar con cliente o servidor el algoritmo de encriptación (riesgo: Man in the Middle). Siempre encriptar el password (nunca guardar 12345 en texto plano).
+Fuente: Capítulo 14, Security in Architecture (más los extras de C4 y architecture tests, ver sección 17).
+
+### 16.1 Idea central
+
+1. La seguridad no es solo el login. Se aplica en capas (Layers, Layers, Layers): varios controles de seguridad en distintas capas. Cuántos depende de la naturaleza de la aplicación.
+2. Pregunta de clase para el diseño: ¿dónde creen que sus arquitecturas están teniendo problemas de seguridad?
+
+### 16.2 Zero Trust
+
+1. Definición (fuente citada: Zscaler): una arquitectura de seguridad construida para reducir la superficie de ataque de una organización, detener compromisos, prevenir el movimiento lateral de amenazas y bloquear la pérdida de datos. En palabras del profesor: no se confía en ningún actor que esté accediendo al sistema. Detectar y bloquear rápidamente.
+2. La arquitectura tradicional se basa en tres rasgos:
+   1. Perímetro de seguridad: todo lo de adentro de la red se asume confiable, lo de afuera no, y los firewalls actúan como porteros entre ambos.
+   2. Backhaul traffic: los usuarios remotos se conectan por VPN a data centers centralizados para acceder a las aplicaciones (incluso las que están en la nube), lo que agrega latencia y complejidad.
+   3. Scan traffic: los firewalls hacen escaneos superficiales del tráfico que entra y sale, pero muchas amenazas pasan sin ser vistas y les cuesta asegurar el tráfico encriptado.
+   La conclusión del profesor: se asume que cualquier usuario que ya está en el sistema o red interna es de confianza.
+3. Las cuatro debilidades de las arquitecturas tradicionales (diapositiva citada):
+   1. Superficie de ataque ampliada: firewalls y VPNs tienen IP pública por diseño para dejar entrar a usuarios legítimos, y a más ubicaciones, nubes y trabajadores remotos hay más firewalls, más VPNs y más IPs públicas, por lo que la superficie de ataque y la vulnerabilidad crecen.
+   2. Compromiso: los firewalls (físicos o virtuales) no tienen el rendimiento para inspeccionar tráfico encriptado a escala. Con cerca del 95 por ciento del tráfico web actual encriptado, las organizaciones quedan ciegas a la mayoría de las amenazas, que hoy se esconden en tráfico TLS o SSL.
+   3. Movimiento lateral de amenazas: una vez que el atacante cruza el perímetro puede moverse por la red y acceder a los recursos conectados. Segmentar con más firewalls suele proponerse como solución, pero solo atiende el síntoma y no el problema de fondo, que es la propia arquitectura basada en firewall y perímetro.
+   4. Pérdida de datos: sin inspección del tráfico encriptado, la data sensible puede salir sin ser detectada, y las herramientas tradicionales no están preparadas para fugas modernas como compartir archivos dentro de aplicaciones SaaS.
+   Traducción del profesor: una VPN puede dejar accesos al tener una IP pública, los firewalls no funcionan bien con data encriptada, y una vez que el actor accede al sistema ya puede acceder a todo, incluso tu cuenta bancaria.
+4. Los cuatro principios de Zero Trust (diapositiva citada):
+   1. Verificar la identidad: todo pedido de acceso empieza autenticando la identidad del usuario o entidad que intenta acceder.
+   2. Determinar el destino: la plataforma identifica el destino solicitado y se asegura de que sea legítimo y seguro.
+   3. Evaluar el riesgo: se evalúa el contexto del intento de acceso (comportamiento del usuario, postura del dispositivo, ubicación, entre otras variables) para entender el riesgo.
+   4. Aplicar la política: se aplica en tiempo real, por sesión, otorgando, negando o dando un nivel intermedio de acceso según el riesgo, para asegurar el acceso de mínimo privilegio.
+   Traducción del profesor: Least Privileged Access significa dar a los usuarios solo el acceso mínimo para que ejecuten la acción solicitada, verificar que el destino exista y validar en forma constante que sus accesos sean válidos.
+5. Cómo se implementa:
+   1. Clasificar los recursos por criticidad y sensibilidad con una escala de 1 a 5. Ejemplos de clase: claves de acceso a la base de datos, criticidad 5 y sensibilidad 5; hojas de estilo, criticidad 1 y sensibilidad 1. Lo más crítico y sensible se protege más.
+   2. Verificación de identidad estricta: MFA (autenticación multifactor) e IAM (gestión centralizada de identidades).
+   3. Proceso de conexión en tres pasos: validar identidad y contexto, aplicar políticas de acceso y monitorear.
+   4. Principio de acceso mínimo necesario: asignar solo los permisos necesarios para que la persona haga su trabajo.
+
+### 16.3 Patrones de arquitectura de seguridad
+
+1. Secure Gateway: definir un punto de entrada único antes de tener acceso a nuestras APIs. Es el API gateway pattern: un API gateway se ubica entre el cliente y una colección de microservicios y actúa como único punto de entrada, de modo que los clientes interactúan como si fuera un solo servicio. Puede encargarse de autenticación, rate limiting y caching. La diapositiva marca "Authentication + Authorization are here". Diagrama de clase: aplicaciones cliente (web server-side tradicional con View, Controller y Model, y una app de navegador o nativa) entran por el API Gateway (single entry point, con client specific APIs y protocol translation) hacia servicios REST (Product Info, Recommendation) y un servicio AMQP (Review). Las tecnologías REST y AMQP son parte del ejemplo.
+2. Security Proxy: para cuando no se quiere proteger toda la API sino solo el punto más sensible, por ejemplo una API pública con una sección que solo usan los admins, o cuando ya hay API gateway pero se quiere proteger una zona sensible. Se expone un proxy endpoint al cliente, este hace las validaciones y, si todo está bien, accede a la API o componente real. Diagrama de clase (Proxy pattern): el Client llama request() al Proxy, el Proxy llama request() al RealSubject, el result vuelve al Proxy y de ahí al Client.
+3. Audit Interceptor: como medida de seguridad o auditoría hay que capturar las transacciones que se hacen en el sistema. Diagrama de clase (flujo de auditoría de un repositorio de datos de salud de Oracle): el HTTP Request llega al REST Server, pasa por el Audit Interceptor (resaltado), luego por un OAuth 2.0 Interceptor y llega al FHIR Resource Provider; las respuestas vuelven por el mismo camino hasta el HTTP Response. OAuth 2.0 y FHIR son etiquetas del ejemplo, no contenido del curso.
+4. Authorization Enforcer: centralizar todas las decisiones de seguridad en un único componente. Diagrama: el Client pasa por el Authorization Enforcer antes de llegar a la Business Logic; el enforcer consulta un Policy Decision Point (PDP), y este se apoya en un Policy Info Point (PIP) y un Policy Admin Point (PAP).
+5. La diapositiva "Y más patrones" no desarrolla patrones adicionales. No inventes otros patrones de seguridad como parte del curso.
+6. Cómo combinarlos (síntesis propia, el profesor los presentó por separado; dilo así si lo usas): Secure Gateway en el borde para autenticar y autorizar el acceso general, Security Proxy delante de la zona sensible (admin), Authorization Enforcer para centralizar las decisiones y Audit Interceptor para dejar registro de las transacciones. La cantidad de capas depende de la criticidad de lo que se protege.
+
+### 16.4 Tips básicos de seguridad al diseñar
+
+1. Si te comunicas con otro sistema o invocas una API, nunca envíes data sin encriptar. Hay que acordar con el cliente o servidor qué algoritmo de encriptación se usará. Enviar data sin encriptar expone al robo de datos. Extra de clase: el ataque Man in the Middle (MitM), donde un tercero se interpone en la comunicación.
+2. Siempre encripta el password. Ver un password como 12345 en la base de datos es una vergüenza. (El detalle de hashing con salt es zona gris, ver sección 19.)
+3. En un caso de estudio, la seguridad se justifica con criticidad y sensibilidad de los recursos y se dibuja como capas, no como "agregar login".
 
 ## 17. Diagramación, POC y verificación
 
@@ -424,21 +521,28 @@ POC (Proof of Concept):
 6. En labs: grupos de 2, Git, Excalidraw (u otra herramienta) exportando a PDF. En el POC, ningún equipo puede comunicarse con quien propuso la arquitectura.
 
 Modelo C4 (Simon Brown): diagramar por niveles según quién consume.
-1. Nivel 1 System Context: el sistema, sus usuarios y sistemas externos.
-2. Nivel 2 Container: unidades desplegables (apps, APIs, BD).
-3. Nivel 3 Component: bloques internos de un contenedor.
-4. Nivel 4 Code: clases e interfaces.
+1. Nivel 1 System Context: el sistema, sus usuarios y sistemas externos. Dirigido a: dirección, product managers, analistas de negocio, nuevos miembros del equipo, equipos de seguridad.
+2. Nivel 2 Container: unidades desplegables (apps, APIs, BD). Dirigido a: arquitectos de solución, líderes técnicos, DevOps e infraestructura, arquitectos de seguridad, project managers.
+3. Nivel 3 Component: bloques internos de un contenedor. Dirigido a: arquitectos de software, desarrolladores senior, team leads, revisores de código, QA.
+4. Nivel 4 Code: clases e interfaces (a menudo UML generado por el IDE). Dirigido a: desarrolladores, revisores de código, mantenedores, desarrolladores junior.
 
-Architecture Tests: tests automatizados que verifican la integridad estructural: capas, slices, dependencias cíclicas, convenciones (MVC presente, camel case, dependencias que existen). Protegen la arquitectura a nivel de código. Ejemplo visto: ArchUnit. Todo test es bueno si tiene un propósito claro.
+Ejemplo C4 del material (Internet Banking System, tomado de la presentación de Simon Brown en Devoxx PL 2023; libro recomendado: Visualising Software Architecture). Sirve para copiar el formato, las tecnologías que muestra (Java, Spring MVC, Angular, Xamarin, Microsoft Exchange) no son lista blanca:
+1. Nivel 1: el Personal Banking Customer (persona) usa el Internet Banking System (caja central), que usa el Mainframe Banking System y envía correos mediante un E-mail System. Los dos sistemas externos van en gris y el sistema propio en azul.
+2. Nivel 2: dentro de la frontera punteada del Internet Banking System hay una Web Application (entrega la Single-Page Application), la Single-Page Application, una Mobile App, una API Application y una Database. Las apps usan la API Application por JSON/HTTPS, la API lee y escribe en la Database por JDBC, llama al Mainframe por XML/HTTPS y envía correo por SMTP.
+3. Nivel 3: se abre la API Application. Un Sign In Controller usa un Security Component, y un Accounts Summary Controller usa un Mainframe Banking System Facade que habla con el Mainframe. El Security Component lee y escribe en la Database. Nótese el uso del patrón Facade para aislar el sistema externo.
+4. Nivel 4: un diagrama de clases UML de uno de los componentes.
+5. Convenciones visibles que conviene replicar: cada caja lleva nombre, tipo entre corchetes (Person, Software System, Container, Component), tecnología y una descripción corta; cada flecha lleva un verbo y, si aplica, el protocolo (Uses, JSON/HTTPS); la frontera punteada tiene el nombre del sistema o contenedor.
+
+Architecture Tests: tests automatizados que verifican la integridad estructural: capas, slices, dependencias cíclicas, convenciones (MVC presente, camel case, dependencias que existen). Protegen la arquitectura a nivel de código. Ejemplo visto: ArchUnit, con un test de ejemplo en GitHub (repo archunit-examples de JonasHavers, clase ApplicationComponentsTest, que valida las reglas de los componentes de la aplicación). Todo test es bueno si tiene un propósito claro.
 
 Fitness Functions: pruebas automatizadas que verifican de forma continua que se mantienen los atributos de calidad deseados (objetivo 2 del curso).
 
 ## 18. Lo que NO se vio en el curso (no lo propongas como solución central)
 
-No aparece en el material. Puedes proponerlo si es lo más efectivo para el problema, pero márcalo como fuera del curso y justifícalo (regla 2 de la sección 0):
+No aparece en el material, evítalo o márcalo como externo:
 1. Patrones: CQRS, Saga, Outbox, Service Mesh, API Composition, Choreography vs Orchestration como tema, Leader Election como patrón de aplicación (solo se vio dentro de consenso).
 2. Algoritmos de rate limiting (token bucket, leaky bucket, sliding window).
-3. Seguridad concreta: OAuth2, OIDC, JWT, SAML, WAF, detalles de TLS o de algoritmos de hashing por nombre.
+3. Seguridad concreta: OAuth2 (solo aparece como etiqueta en un diagrama de ejemplo del Audit Interceptor, sin explicarse), OIDC, JWT, SAML, WAF, detalles de TLS o de algoritmos de hashing por nombre.
 4. SRE avanzado: SLO, error budgets, golden signals como marco, tracing distribuido con herramientas específicas (OpenTelemetry, Jaeger).
 5. Herramientas de monitoreo no vistas como contenido: Prometheus, Grafana, Datadog, ELK. Solo se mostraron como ejemplo Splunk y Dynatrace.
 6. Infraestructura como código y CI/CD (Terraform, Ansible, pipelines). Kubernetes solo aparece como contexto de ejemplos (pods), no se enseñó.
@@ -449,14 +553,12 @@ No aparece en el material. Puedes proponerlo si es lo más efectivo para el prob
 ## 19. Zona gris: aparece en las guías resumen, no pude confirmarlo en las diapositivas
 
 Úsalo solo como complemento y dilo explícitamente:
-1. (CONFIRMADO en `SA_theory.md`, ya es [CLASE]: ver sección 22.5) Exponential Backoff y DLQ en Retry asíncrono.
-2. (CONFIRMADO en `SA_theory.md`, ya es [CLASE]) Degradación elegante (graceful degradation) y Chaos Engineering.
+1. Exponential Backoff en Retry.
+2. Degradación elegante (graceful degradation) y Chaos Engineering.
 3. Jerarquía fault, error, failure como tres términos distintos.
 4. Balanceo en Capa 4 vs Capa 7 y Service Discovery.
-5. Componentes PDP, PIP y PAP del Authorization Enforcer.
-6. Hashing con salt para contraseñas (en clase se dijo "encripten el password").
-7. SOAP y Mainframe como ejemplos de sistemas detrás de un Facade.
-8. Audiencias exactas por nivel del Modelo C4 (en las diapositivas están como imágenes y la guía las transcribe).
+5. Hashing con salt para contraseñas (en clase se dijo "encripten el password").
+6. SOAP y Mainframe como ejemplos de sistemas detrás de un Facade.
 
 ## 20. Plantilla de respuesta para un caso de estudio
 
@@ -467,10 +569,10 @@ No aparece en el material. Puedes proponerlo si es lo más efectivo para el prob
 5. Estilo arquitectónico elegido y por qué, con alternativas descartadas.
 6. Persistencia y modelo de datos.
 7. API (endpoints, verbs, status codes).
-8. Diagrama top-down (C4 nivel 1 y 2 como mínimo), logical y physical si aplica. Con los requerimientos (RF y RNF con ID) al costado del diagrama y el usuario o cliente declarado.
+8. Diagrama top-down (C4 nivel 1 y 2 como mínimo), logical y physical si aplica, con el formato de la sección 22.
 9. Happy path y POC con tech stack, benchmark si hay duda.
 10. Métricas: availability, reliability, P95 y P99, thresholds.
-11. Reliability patterns elegidos y dónde van, cada uno con qué es, por qué ahí, qué riesgo trae y si aplica (sección 27.2).
+11. Reliability patterns elegidos y dónde van.
 12. Seguridad por capas y patrón elegido.
 13. Observabilidad: qué se loguea, qué se monitorea, qué dashboards.
 14. Fitness functions y architecture tests.
@@ -492,238 +594,125 @@ No aparece en el material. Puedes proponerlo si es lo más efectivo para el prob
 10. Replication lag: ventana en que un follower aún no tiene el último cambio.
 11. Fault-Tolerant System: sistema que tolera fallas, equivale a sistema confiable.
 
-## 22. Modularidad, dependencias y flujos (de `SA_theory.md`, [CLASE])
+## 22. Cómo diseñar los diagramas de arquitectura en Excalidraw
 
-Es la base del objetivo 1 del curso (alta cohesión, bajo acoplamiento) y de las preguntas de iteraciones de arquitectura en el examen.
+Esta sección se dedujo de dos diagramas de ejemplo que entregó el usuario: el Lab 6.2 de Balbuena Leasing Company (Requerimientos elegidos, Arquitectura Base, Arquitectura Escalada, primeras iteraciones y un diagrama de secuencia) y un diagrama llamado Arquitectura 3 (plataforma de tareas con migración Strangler, ejecución con checkpoint, seguridad previa y observabilidad). Los valores de color, tamaño y fuente se midieron en el archivo .excalidraw. Donde los dos ejemplos difieren se indica.
 
-### 22.1 Definiciones
+### 22.1 Principios generales
 
-| Concepto | Definición | Ejemplo del profesor |
-|---|---|---|
-| Modularity | Dividir el sistema en módulos independientes, cada uno responsable de una parte específica | Tienda online: módulos pagos, usuarios, productos, pedidos |
-| Cohesion | Qué tan relacionadas están las responsabilidades dentro de un módulo. Alta = una sola función | `PaymentService` solo con lógica de pagos |
-| Coupling | Cuánto depende un módulo de otros. Bajo acoplamiento = cambiar sin romper al resto | `OrdersService` atado a detalles internos de `PaymentService` es mal acoplamiento |
-| Instability | Qué tan propenso es un módulo a cambiar por sus dependencias. Más dependencias salientes, más inestable | Módulo que depende de 5 servicios externos |
-| Util classes | Funciones reutilizables generales sin entidad propia (métodos estáticos) | `DateUtils` |
+1. Una vista por diagrama y con propósito claro. El Lab separa dos vistas: Arquitectura Base (solo el happy path con servicios, BDs y APIs externas) y Arquitectura Escalada (la misma base más los patrones de reliability y scalability). Escalada reutiliza el layout de Base y solo agrega lo nuevo, para que se pueda comparar a simple vista.
+2. Todo diagrama lleva título grande con versión y nombre del sistema (por ejemplo "Arquitectura Base, Balbuena Leasing Company"). Arriba o al costado va la sección "Requerimientos elegidos" como referencia. El logo del cliente es opcional.
+3. El flujo se lee de izquierda a derecha. El actor que inicia va a la izquierda. El happy path forma una línea horizontal central con los servicios alineados y del mismo tamaño.
+4. Las ramas secundarias salen del happy path: aprobadores y roles internos arriba, notificaciones y retornos de error abajo. Las líneas de retorno rodean por debajo en lugar de cruzar el camino principal.
+5. Se numera el orden del flujo con números pequeños (1, 2, 3...) sobre el happy path, escritos en azul.
+6. Un componente, una responsabilidad. Se aplica el diseño top-down: se baja de nivel hasta que cada caja hace una sola cosa.
+7. Las APIs externas se dibujan como externas y las bases de datos solo como persistencia.
+8. En el diagrama grande de zonas (Arquitectura 3) se agrupa por responsabilidad con contenedores punteados y título arriba: Clientes, Enrutamiento y coexistencia, Servicios, Capa de datos, Migración, Planificación, Pre-ejecución (Seguridad), Ejecución, Observabilidad y confiabilidad. El flujo va de arriba hacia abajo y de izquierda a derecha, por zonas.
 
-Regla práctica: servicios pequeños o muchos no prueban baja cohesión. Mira si las responsabilidades de cada módulo realmente pertenecen juntas. Iconos repetidos de API o BD en un diagrama no prueban recursos separados: aclara de quién es cada recurso.
+### 22.2 Paleta de colores y qué significa cada uno
 
-### 22.2 Critical path
+Paleta por defecto: la del Lab 6.2 (colores estándar de Excalidraw). Siempre se incluye una leyenda en el diagrama. Nunca se mezclan dos paletas en el mismo diagrama.
 
-Secuencia de componentes u operaciones que necesariamente debe completarse para que un request termine bien. Determina gran parte de la latencia total. Ejemplo: en una compra online, validar stock, procesar pago y confirmar pedido son critical path. Notificar por email no lo es.
+| Elemento | Forma | Relleno | Borde | Texto | Qué representa | Ejemplos |
+|---|---|---|---|---|---|---|
+| Servicio propio | Rectángulo redondeado | Azul claro #a5d8ff | Negro #1e1e1e | Negro | Un servicio con una sola responsabilidad | Register Service, Validation Service, Purchase Status Service |
+| Base de datos | Elipse | Amarillo #ffec99 | Naranja #f08c00 | Naranja | Persistencia, con el dato que guarda entre paréntesis | BD (pyme), BD (contracts), BD (providers) |
+| API o sistema externo | Rectángulo redondeado | Verde #b2f2bb | Verde #2f9e44 | Verde | Tercero fuera de nuestro control | SUNAT API, Sentinel API, Bank API, Gmail API |
+| Patrón de reliability o scalability | Rectángulo redondeado | Rosado #ffc9c9 | Negro | Negro | Un patrón del curso aplicado en ese punto | Rate Limiter, Distributed Cache, Re-try Pattern |
+| Decisión o pregunta | Rombo | Rosado #ffc9c9 | Negro | Negro | Bifurcación con salidas rotuladas Sí y No | ¿Acept? |
+| Frontera de patrón | Rectángulo grande redondeado sin texto interno | Naranja claro #ffd8a8 | Negro | Título grande afuera | Agrupa los servicios que protege un patrón | Circuit Breaker, Bulkhead Pattern |
+| Servicio transversal de notificación | Rectángulo redondeado | Morado #d0bfff | Morado #9c36b5 | Morado | Notifica resultados y errores al actor | Notificacion Service |
+| Actor | Figura de palito | Azul claro | Azul #1971c2 | Azul #1971c2 | Persona o rol que usa el sistema, con rol y nombre | pyme (cliente), Gerente de Ventas |
+| Load balancer | Cuadrado negro con texto debajo | Negro | Negro | Negro | Balanceo, con el algoritmo escrito debajo | Weighted Least Connection |
+| Servidores | Ícono de BD azul con etiqueta debajo | Imagen | Sin borde | Negro | Instancias detrás del balanceador | Servidor 1, 2, 3 |
 
-Cómo identificarlo: nombra la operación, enumera la secuencia mínima necesaria, explica por qué cada paso bloquea el resultado, y separa ramas alternativas y trabajo asíncrono. No cuentes toda dependencia como crítica ni inventes un camino más largo con tiempos sin datos.
+Colores del texto suelto sobre las conexiones:
+1. Verde: éxito o estado correcto ("Ok", "val ok", "status: val_pre_contract").
+2. Rojo: fallo o rama de error ("val failed", "fail: no_providers").
+3. Negro: datos que viajan o preguntas ("RUC", "Razón Social", "yes", "No").
+4. Rosado: nota del patrón junto al servicio donde se aplica ("retry pattern").
+5. Azul: etiquetas de actores y números de orden del flujo.
 
-### 22.3 Síncrono vs asíncrono
+Variante vista en el diagrama Arquitectura 3 (usar solo si se pide, y con leyenda): azul para servicios, amarillo redondeado para componentes o mecanismos clave (BFF, Strangler Router, Fair Planner, Sandbox, Re-encolar, Alerts), verde para almacenamiento y cachés (Tasks DB, Redis Cache), rombo rosado para decisiones con ramas Sí y No, gris para legacy (Legacy System, Legacy DB) y contenedores punteados para zonas. Ojo con los conflictos: en esa variante el amarillo es mecanismo y el verde es datos, en la paleta del Lab el amarillo es BD y el verde es externo. Por eso la leyenda manda.
 
-1. Resultado síncrono: el cliente llama y se bloquea esperando éxito o error. Ejemplo: `Payment Service` llama a `Bank API` y no continúa sin saber si el pago fue aprobado.
-2. Resultado asíncrono: el cliente deja el trabajo pendiente y sigue. Ejemplo: tras un pago exitoso, `Receipt Service` y `Revenue Service` actúan después; si falla, el reintento va a una cola de eventos.
-3. Regla: lo que bloquea el resultado al usuario va síncrono y está en el critical path. Lo que nadie espera en pantalla va asíncrono.
+### 22.3 Formas, tamaños y tipografía
 
-### 22.4 Event queue
+1. Rectángulos con esquinas redondeadas para servicios, patrones, APIs y notificaciones. Elipses para BDs. Rombos para decisiones. Figura de palito para actores.
+2. Todas las cajas de servicio del mismo tamaño (alrededor de 140 por 48 px, o 160 por 41 px) y alineadas a la cuadrícula de 20 px de Excalidraw.
+3. Fuente a mano alzada de Excalidraw (Excalifont), trazo estándar con roughness 1. El texto va centrado horizontal y verticalmente dentro de la caja.
+4. Tamaños de texto: servicios 16 a 20 px, etiquetas de actores y notas 16 px, títulos de patrón (Circuit Breaker, Bulkhead Pattern) 36 px, título de versión alrededor de 90 px, título del lab más grande aún.
+5. Fondo blanco. Trazo negro #1e1e1e por defecto. El borde de color solo se usa en BD (naranja), API externa (verde), notificación (morado) y actores (azul).
 
-Almacena eventos temporalmente para que otros servicios los procesen de forma asíncrona, normalmente FIFO. Ejemplo: miles de compras a la vez generan `PedidoCreado` en la cola y email o facturación los procesan gradualmente sin saturar. Tecnologías nombradas: SQS, RabbitMQ, Kafka.
+### 22.4 Nombres: bien definidos y cortos
 
-### 22.5 Retry asíncrono completo
+1. Servicios: de dos a cuatro palabras con la forma Dominio y Service (Validation Service, Financial Service, Pre Contract Service, Purchase Status Service). Un nombre dice qué hace, sin verbos largos ni frases.
+2. Bases de datos: "BD (qué guarda)", por ejemplo BD (contracts). Una BD por dominio, sin nombrar tecnología hasta que el POC la justifique.
+3. Externos: "Proveedor API" (SUNAT API, Bank API).
+4. Patrones: el nombre del curso, tal cual (Rate Limiter, Distributed Cache, Re-try Pattern, Circuit Breaker, Bulkhead Pattern, Load Balancer).
+5. Actores: rol y nombre (Gerente de Ventas, pyme (cliente)).
+6. Un solo idioma y la misma palabra para lo mismo en todo el diagrama (si es "cliente", no "usuario" en otro lado). Se revisa la ortografía: en los ejemplos hay erratas como "Distribued" y "Finantial" que no deben copiarse.
+7. Las notas son breves y concisas. Si hace falta explicar algo largo, va en un recuadro punteado aparte con la forma input y output (como las notas de contrato del diagrama Arquitectura 3).
 
-Reintento por cola de eventos, con exponential backoff (espera creciente entre intentos). Al agotar los intentos el mensaje pasa a una dead-letter queue (DLQ) para auditoría y revisión. Síncrono: el número de reintentos depende de la tasa histórica de éxito del servicio invocado. Costo: N reintentos multiplican por N CPU y RAM. No reintentes pagos a ciegas (riesgo de doble cobro; ver 24.2).
+### 22.5 Conexiones claras y con fundamento
 
-### 22.6 Complementos de la teoría
+1. Flechas negras sólidas, de grosor 2, con punta solo en el extremo de destino. Una flecha por relación, con dirección clara: de quien llama hacia quien recibe.
+2. Las flechas se anclan a las cajas de ambos extremos con los conectores de Excalidraw (en el ejemplo, 159 de 189 flechas están ancladas por los dos lados). Al mover una caja, la flecha la sigue.
+3. Se usan flechas con codos (elbow) para rutas largas y para rodear, y se evitan los cruces innecesarios. Si un cruce es inevitable, se reubica una caja.
+4. Flecha punteada para flujos asíncronos, copias en sombra o retroalimentación opcional (por ejemplo la observación del cliente o la copia asíncrona a otro sistema). Flecha de doble punta solo para sincronización real entre dos componentes.
+5. Cada flecha importante lleva una etiqueta corta con el dato o el estado que viaja (RUC, Razón Social, status: val_pre_contract, fail: no_providers). Éxito en verde, error en rojo.
+6. Las decisiones salen del rombo con dos ramas rotuladas (Sí y No, o yes y No). Nunca una salida sin rótulo.
+7. Servicio hacia API externa: flecha del servicio hacia el externo con la etiqueta del dato que se envía. Servicio hacia BD: flecha directa. Si hay patrón entre ambos, va en el medio: servicio, luego Distributed Cache o Re-try Pattern, luego BD.
+8. Rate Limiter se coloca pegado al servicio que protege, con la flecha apuntando a ese servicio. Circuit Breaker y Bulkhead se dibujan como contenedor naranja alrededor de los servicios que protegen, con su título afuera y una flecha de entrada.
+9. Fundamento: cada conexión y cada patrón agregado debe poder responder para qué existe. El fundamento sale de un requerimiento, un pain point, una métrica (por ejemplo P95 1.5 s y P99 2.0 s anotados junto al servicio crítico, o ">3 seg" de timeout junto a la API lenta) o un bottleneck o SPoF identificado.
 
-1. SPOF = componente único cuya falla tumba el sistema (ejemplo: una sola BD). Bottleneck = componente cuya capacidad limita el sistema (diez web servers contra una BD lenta). SPOF habla de falla, bottleneck habla de capacidad y throughput. Un icono único no prueba un despliegue único.
-2. Weighted Least Connection: servidor con peso 3 recibe más conexiones que uno con peso 1, pero evita al más saturado.
-3. Sticky sessions: el mismo usuario siempre al mismo servidor (sesión y carrito locales). Distributed cache (Redis) lo evita compartiendo sesión entre instancias.
-4. Graceful degradation: seguir con funcionalidad limitada o alternativa en vez de colapsar cuando fallan componentes secundarios. Chaos engineering: inyectar fallas controladas para verificar resiliencia real.
-5. Diferencia arquitectura vs diseño: arquitectura = qué y dónde (estructuras, límites, interacciones). Diseño = cómo (interior de módulos, patrones de código, clases).
-6. Reliability, según la teoría, tiene dos metas: no afectar la experiencia del usuario y proteger recursos limitados del sistema.
-7. EDALS: el profesor a veces escribe la sigla como EDALS (Estimar, Diseñar, Articular, Listar, Scale), equivalente a R.E.D.A.L.E. sin la R (requerimientos) del inicio.
-8. Escala de la teoría, ligeramente distinta a la de la sección 13: menos de 1K servidor único y BD; 1K a 10K load balancer y réplicas de lectura; 100K caché (Redis) y multirregión; 500K CDN para estáticos y activos pesados; 1M o más sharding y desacople asíncrono con workers y colas. Ambas tablas son válidas: cita la que corresponda y no las mezcles en una misma respuesta.
-9. Al elegir un load balancer reconoce tipo de servidor: Round Robin exige hardware idéntico.
+### 22.6 Organización y orden
 
-## 23. Examen parcial: formato y criterios ([CLASE] + Lab 7 y 8)
+1. Alinear: servicios del happy path en una misma línea horizontal con espaciado uniforme. Actores a la izquierda. Aprobadores o roles internos agrupados arriba. Notificaciones abajo.
+2. Cada BD se coloca cerca del servicio dueño, arriba o abajo de él. Se evita una BD compartida con flechas largas que crucen todo el diagrama.
+3. Las APIs externas se ubican junto al servicio que las invoca, arriba o a un costado.
+4. Los contenedores (patrón o zona) no se superponen entre sí y llevan su título afuera o arriba a la izquierda.
+5. El diagrama debe poder leerse al exportarlo a PDF. Si hay demasiados elementos, se parte en zonas o en varias vistas.
+6. Se conservan las primeras iteraciones en un área aparte ("Firsts iterations") para mostrar cómo evolucionó el diseño.
+7. Para el happy path se puede agregar un diagrama de secuencia (actor, servicios en columnas con líneas de vida punteadas y mensajes en orden).
 
-El examen entrega un diagrama Excalidraw con "iteración 3" sin escalar y sin documentar. Todo se responde dentro del Excalidraw, con justificaciones breves. No se pide reporte. Pesos del examen Lab 8 (total 20 puntos):
+### 22.7 De Arquitectura Base a Escalada: qué agregar y por qué
 
-| Punto | Tarea | Pts | Qué se mira |
-|---|---|---:|---|
-| 1 | Ingeniería inversa: propósito, actores, reemplazar TODOS los `???` | 2 | Que los actores calcen con sus interacciones. Título y roles claros. Cero placeholders |
-| 2 | 5 RF y 5 RNF | 2 | Distintos, verificables, coherentes con la arquitectura. Sin umbrales inventados vagos |
-| 3 | Iteraciones #2 y #1 aplicando modularidad, coupling, cohesión | 5 | Módulos con nombre, dependencias explícitas, progresión coherente de detalle. No basta un título, un marco vacío o una lista de servicios |
-| 4 | Corregir iteración #3 y justificar | 2 | Corrección visible con problema concreto (ownership, fragmentación, recurso ambiguo, dependencia innecesaria). Nombrar un patrón no basta |
-| 5 | Critical path | 1.5 | Operación identificada, secuencia resaltada, por qué bloquea, ramas asíncronas separadas |
-| 6 | SPOFs y bottlenecks de iteración 3 | 1 | Ambas categorías, con consecuencia de falla y restricción de capacidad |
-| 7 | Reliability para 6 casos (0.75 c/u) | 4.5 | Mecanismo visible conectado al componente y breve explicación de cómo su ubicación resuelve el caso |
-| 8 | 2 fitness functions | 2 | Medida observable, condición de aceptación y método de medición |
+La Base solo muestra el happy path. La Escalada agrega, cada uno con un motivo explícito:
 
-Los 6 casos del examen: SPOF en Purchase Service, Customer Ranking Service y Payment Confirmation Service. Bottleneck en Stock Evaluation Service, Delivery Service y Order API / Order DB (este último es un solo caso). La pregunta dice "agregue reliability SI el componente es SPOF o bottleneck": son escenarios dados, no afirmaciones empíricas.
+1. Load Balancer (cuadrado negro) y Servidor 1, 2, 3 delante del primer servicio, con el algoritmo escrito (Weighted Least Connection). Motivo: evitar saturar un servidor y quitar el SPoF.
+2. Circuit Breaker como contenedor naranja alrededor del servicio que llama a APIs externas (SUNAT API, Sentinel API) junto con esas APIs. Motivo: una API de tercero lenta o caída no debe arrastrar al sistema.
+3. Distributed Cache (rosado) entre el servicio y la BD que recibe lecturas repetitivas (pyme, providers, managers). Motivo: bajar latencia y carga de BD.
+4. Rate Limiter pegado a los servicios con recursos limitados o costosos. Motivo: proteger la estabilidad y el costo.
+5. Re-try Pattern antes de las escrituras a BD con fallas transitorias (contracts, delivery receipts). Motivo: fallas transitorias de red o de BD.
+6. Bulkhead Pattern como contenedor naranja alrededor de los servicios de login y aprobación de los gerentes. Motivo: aislar recursos para que un grupo de usuarios no hunda al resto.
+7. Métricas P95 y P99 anotadas junto al servicio crítico, y estados rotulados (Ok, val failed, fail: no_providers) en cada rama.
 
-Criterios para el punto 7 (qué mecanismo usar):
-1. SPOF: redundancia, health endpoints más load balancer para enrutamiento, failover o recuperación, degradación acotada. Circuit breaker solo no prueba disponibilidad continua.
-2. Bottleneck: capacidad o enrutamiento, buffering con cola, aislamiento con bulkhead, rate limiter o throttling. Réplicas solas no prueban failover ni capacidad de BD. Escalar solo la API deja sin resolver la restricción de la BD. Una cola no elimina un límite de capacidad sostenido.
-3. Pagos: prevención de efecto duplicado ante retry o replay, nunca retry ciego.
-4. Delivery: distingue capacidad del servicio de software de restricciones físicas de entrega.
-5. Un mecanismo compartido puede cubrir varios casos si su ubicación y explicación cubren cada uno.
+### 22.8 Ejemplo de flujo bien conectado (descrito en texto)
 
-Fitness functions de ejemplo del profesor (mide, umbral, cómo se mide):
-1. Tiempo de respuesta: 95% de requests HTTP en 2 s o menos, medido con APM o monitoring.
-2. Disponibilidad: uptime 99.9% o más mensual en servicios críticos.
-3. Descargas concurrentes: 1 millón simultáneas con throughput mínimo por usuario, en prueba de carga.
-4. Autoescalado: +300% de tráfico, autoescalar en menos de 5 minutos manteniendo tiempos.
-5. Integración de pagos: un nuevo medio de pago no aumenta el checkout más de 5%.
-6. Extensibilidad: nueva moneda o idioma en 2 días de desarrollo o menos.
-7. Accesibilidad: 90% o más de conformidad WCAG 2.1 AA en tests automáticos.
-8. Ejemplo de gate: un test detiene el despliegue si la latencia de una API supera 200 ms o un servicio rompe una regla de dependencia.
+1. pyme (cliente) hacia Load Balancer (Weighted Least Connection), que reparte entre Servidor 1, 2 y 3, y estos hacia Register Service. Etiqueta: RUC y Razón Social.
+2. Register Service hacia Validation Service. Validation Service está dentro de la frontera Circuit Breaker junto con SUNAT API y Sentinel API (verdes). Validation Service guarda en BD (pyme) pasando por Distributed Cache.
+3. Si la validación falla, Validation Service va hacia Notificacion Service (morado) con etiqueta "val failed" en rojo, y de ahí vuelve al cliente por una línea que rodea el diagrama por abajo.
+4. Si valida, sigue hacia Create Purchase Request Service (con Rate Limiter pegado), luego Financial Service (con Bank API verde), luego Providers Availability Service (con Distributed Cache y BD (providers)), luego Provider Ranking Service, y así hasta Purchase Status Service, que recibe las flechas de estado de cada paso con etiquetas "Ok" en verde.
+5. Los gerentes (actores azules) entran por Login Service dentro de la frontera Bulkhead Pattern, hacia Aprove Purchase Service, Evaluate Deadlines Service y Quotas and Plan Service, que convergen en Evaluate Pre-Contract Service.
 
-Requerimientos de ejemplo del profesor: RF (CDN o edge servers en LATAM, reanudar descargas interrumpidas, múltiples monedas, medios de pago regionales, precios en moneda local, idiomas, orquestador de pagos). RNF agrupados por rendimiento y disponibilidad (99.9% anual, 2 s en P95, 1 M de descargas concurrentes, picos de 5x), escalabilidad (horizontal sin interrumpir, nuevos pagos sin afectar los existentes, nuevos idiomas con cambios mínimos) y usabilidad y accesibilidad (responsivo, localización automática).
+### 22.9 Parámetros técnicos para generar un archivo .excalidraw
 
-Notas de evaluación:
-1. Más de 5 RF o RNF, o más de 2 FF no es falla salvo que se exija el número exacto.
-2. Sin línea base autoritativa no se puede confirmar qué elementos de reliability son "agregados". Dilo en vez de fallar o aprobar a ciegas.
-3. Dos objetivos de FF con ventanas de observación distintas no son contradicción automática.
-4. Un enlace roto o un binding mal hecho en Excalidraw es defecto de editor, no necesariamente defecto de arquitectura. Compara la geometría renderizada con los bindings.
-5. Un extremo libre de flecha no prueba una relación faltante: actores y junctions pueden transmitir el camino sin binding.
+Si hay que producir el JSON del diagrama:
+1. Relleno sólido (fillStyle solid), roughness 1, strokeWidth 2 en flechas, fontFamily 5 (Excalifont), fontSize 16 a 20 para servicios, texto centrado con el texto contenido dentro de cada caja (containerId).
+2. Colores: servicio #a5d8ff con borde #1e1e1e, BD #ffec99 con borde #f08c00, externo #b2f2bb con borde #2f9e44, patrón o decisión #ffc9c9, frontera #ffd8a8, notificación #d0bfff con borde #9c36b5, actor con borde y texto #1971c2.
+3. Flechas con startBinding y endBinding hacia los ids de las cajas, endArrowhead "arrow", y strokeStyle "dashed" solo para flujos asíncronos.
+4. Posiciones múltiplos de 20 (gridSize 20). Cajas de servicio del mismo ancho y alto.
+5. Agregar una leyenda dentro del lienzo con un ejemplo de cada color usado.
 
-## 24. Aprendizajes de laboratorios: dominio y arquitectura ([LAB])
+### 22.10 Lista de verificación antes de entregar un diagrama
 
-Estos puntos vienen de resolver los labs. Son práctica validada del curso y se pueden presentar como solución. Los marcados "(origen lab)" no están en las diapositivas; algunos usan patrones que la sección 18 lista como no vistos en clase (Outbox, leases, fencing). En los labs sí se aplicaron, así que se pueden usar; solo justifícalos con el problema, como toda decisión.
-
-### 24.1 Estado y reglas de negocio
-1. Una máquina de estados declarada en la spec es un contrato de arquitectura: todo estado y transición debe ser alcanzable y estar forzado en código. (Lab 2: `PENDING → ACTIVE → COMPLETED_PURCHASED | COMPLETED_RETURNED`.)
-2. Guardar un status no basta si no dispara la consecuencia de negocio prometida (activar contrato, generar cronograma de cuotas, notificar).
-3. Persona no es lo mismo que cuenta. La segregación de funciones puede pedir una segunda cuenta autorizada sin crear otro actor del dominio. (Labs 2 y 4.)
-4. Un actor que facilita (Broker en Lab 2) no decide, no aprueba y no cambia términos unilateralmente: define permisos por capacidad, no por título.
-5. Si el sistema solo orquesta una decisión externa (scoring de crédito), la registra pero no la calcula. Define el límite de scope de forma explícita.
-
-### 24.2 Dinero y consistencia (Labs 2, 3)
-1. Congela la cotización: tras confirmar, tipo de cambio, monto del receptor, fee y total quedan fijos para esa transacción. Muestra todo antes de cobrar.
-2. Cancelación y reembolso con regla explícita (por ejemplo, devolver lo fondeado menos una comisión operativa informada antes).
-3. Pagos idempotentes por referencia bancaria, más reconciliación explícita. No prometas exactly-once externo sin evidencia (Lab 5). (Idempotencia y deduplicación son origen lab y la forma de implementar el "no doble efecto" del retry.)
-4. Misma identidad de transacción entre canales (web, móvil y agencia física) para trazabilidad y conciliación de caja.
-5. Cierre de contrato requiere saldo cero y conserva la rama elegida.
-
-### 24.3 Eventos y entrega durable (Lab 1, origen lab)
-1. Persistir el cambio clínico y su evento pendiente en la misma transacción, y completar la entrega asíncronamente, evita perder diagnósticos o alertas. (Es el patrón Outbox, también llamado "transactional pending event". Se usó en el Lab 1 y es válido como solución.)
-2. Diseña para idempotencia, reintentos, duplicados, ids de evento y versión de agregado. Contratos versionados y neutrales al proveedor.
-3. Una alerta crítica necesita entrega durable, escalamiento y evidencia de auditoría. Un push solo no prueba continuidad de cuidado.
-4. Si falla el canal (ejemplo Slack), retén el evento pendiente: no lo pierdas ni prometas entrega exacta una sola vez.
-
-### 24.4 Distribución con conectividad limitada (Lab 4)
-1. Distribución por paquete de periodo académico (dos meses), no por paquetes semanales sueltos.
-2. Multicast regional puede iniciar la distribución, pero los chunks faltantes se reparan por transferencia punto a punto reanudable antes de activar el paquete.
-3. Activación condicionada a verificación de integridad. El caché temporal se limpia tras sincronizar y confirmar. El paquete activo sigue disponible todo el periodo.
-4. Archivos del almacenamiento activo se borran automáticamente al cerrar el periodo.
-5. Un proceso externo manual (notas al Ministerio) no se automatiza ni se exporta si el caso lo deja fuera.
-6. Una meta de ahorro de tokens (40% menos) es requerimiento medible del caso, trátala como NFR con umbral.
-
-### 24.5 Harness sobre un LLM (Lab 5)
-1. Un LLM solo asiste: las personas son las únicas ejecutoras y decisoras de cierre. El LLM y sus tools no escriben en producción.
-2. Distingue SLA de respuesta (hasta la primera respuesta humana sustantiva) de SLA de resolución. El caso suele fijar uno solo: no los confundas.
-3. Un incidente de cliente conserva su plazo al escalarse.
-4. Deduplicar tickets y notificaciones requiere identidad de operación.
-5. Los componentes de un Harness también son SPOF: ticket DB, cola, store de deduplicación, índice RAG y servicio LLM necesitan redundancia o recuperación diseñada y probada.
-6. Interpreta el diagrama con cuidado: una etiqueta ambigua (por ejemplo "Nightly Retrain" sobre embeddings) se documenta como decisión explícita (actualización nocturna del índice RAG, no entrenamiento del LLM).
-
-### 24.6 Scheduler sobre cómputo Spot (Lab 11, origen lab)
-1. Separa recepción, ordenamiento de tareas, placement y despacho de intentos.
-2. Prioridad con compuertas de elegibilidad, aging protegido y clave lexicográfica determinista, no un producto opaco como backlog por runtime. El árbol (red-black) ordena; la ubicación multi-recurso y el estado persistente van aparte.
-3. Un scheduler basado en BD sigue siendo semántica de cola pendiente: exige durabilidad, idempotencia, leases, fencing y reconciliación.
-4. Edad de la instancia Spot no predice interrupción: usa señales reales de rebalance e interrupción, disponibilidad y estimaciones medidas.
-5. Un P99 no garantiza un inicio protegido detrás de trabajo no preemptible: exige límite de ocupación demostrado o drain completo, y expón overruns.
-6. Distingue drain graceful de falla de infraestructura. DLQ de transporte no es cuarentena de ejecución.
-7. Cuenta los permisos de lanzamiento y reemplazo dentro del tope de instancias.
-8. Si el caso exige colas por tipo (SQS), una propuesta sin cola debe decir qué contrato cambia, no afirmar cumplimiento en silencio.
-9. Plazos distintos: cierre de entrega, feedback útil y obligación de calificar en dos días. El origen del reloj se documenta como decisión.
-
-## 25. Método de trabajo y validación ([LAB])
-
-### 25.1 Flujo de laboratorio de especificación
-1. Leer el `study-case/` y extraer problema, restricciones, entregables, actores y metas numéricas.
-2. Definir `people/` sin inventar actores fuera del caso.
-3. Completar los 11 documentos de `core/` (summary, problem, objective, out-of-scope, key-product-concepts, users-and-their-needs, key-product-decisions, expected-user-experience, main-flows, staged-scope, acceptance-criteria).
-4. Redactar `requirements/` en el formato que pida el caso (Lab 1: texto autocontenido. Labs 3 y 4: títulos cortos atómicos en tabla `ID | requirement`, con el detalle en flujos y criterios de aceptación).
-5. Configurar `agents/eval-spec.md` con readiness gate, rúbrica y salida explícitos.
-6. Evaluar de cero y guardar un archivo nuevo en `reports/` por iteración. Nunca sobrescribir.
-7. Aplicar mejoras, re-evaluar, registrar lo duradero.
-
-### 25.2 Calidad de requerimientos (refuerza la sección 2.1)
-1. Lenguaje obligatorio, observable y testeable. Nada de "rápido", "adecuado" o "amigable" sin condición objetiva.
-2. Atómico: detección, clasificación, alerta, degradación y escalamiento pueden ser IDs separados.
-3. No dupliques umbrales: referencia el ID autoritativo (si un RF depende de un NFR, cita el NFR).
-4. Ante resiliencia, escribe condición de falla, mitigación, límite y resultado observable.
-5. Todo umbral viene del caso o de una decisión de producto documentada. No inventes umbrales.
-6. Dos requerimientos que regulan el mismo evento de forma distinta son una contradicción, no más cobertura.
-7. Un NFR de performance o disponibilidad debe decir qué degradación se espera al superar el objetivo.
-8. Tras borrar o renumerar requerimientos, verifica IDs, referencias y enlaces mecánicamente.
-
-### 25.3 Evaluación independiente
-1. No pre-etiquetes la relación persona-requerimiento: sesga la relevancia. Que el evaluador la infiera.
-2. Detecta necesidades con cero cobertura antes de puntuar pares.
-3. Respeta el readiness gate: si falta una sección obligatoria, reporta `NOT EVALUABLE` o `FAILED — insufficient spec`, nunca un cero numérico inventado.
-4. Todo puntaje parcial incluye el camino concreto al máximo.
-5. "Aceptable" no es perfecto: conserva gaps críticos y rutas de mejora aun al pasar el umbral.
-6. Mantén trazabilidad inversa: cada requerimiento se justifica por una necesidad, decisión, flujo o criterio de aceptación.
-7. Los reportes históricos usan rúbricas viejas; lee siempre el `eval-spec.md` vigente antes de comparar.
-8. Conflictos entre documentos autoritativos (quién configura la estructura académica en Lab 4, mínimo de POC en Lab 2) se explicitan y resuelven en todos los documentos a la vez, no se elige la interpretación más cómoda.
-
-### 25.4 Qué prueba cada validación (no confundas)
-1. Un chequeo de enlaces, IDs o estructura no prueba que el evaluador corrió ni que un POC funciona.
-2. Una matriz de cobertura es evidencia declarativa, no prueba de runtime.
-3. Un happy path end-to-end ejerce la interfaz de cada actor (formularios, uploads, decisiones, cambios de rol). Llamar la API directo valida otra capa.
-4. Una propuesta de arquitectura sin app, deploy, benchmark o evaluador ejecutado debe decir exactamente eso en "open issues".
-5. Un diagrama exportado o traducido se valida con render visual, cobertura fuente-render y bindings recíprocos de flechas.
-
-### 25.5 Diagramas
-1. Mermaid: compílalo y verifica que umbrales y nombres sigan coincidiendo con los RF y NFR vigentes.
-2. Excalidraw: colores semánticos si el usuario los fija (Lab 11: azul servicios, amarillo patrones de reliability, verde bases de datos, rojo condiciones). El color del usuario pisa la paleta genérica.
-3. En Windows (sistema de archivos insensible a mayúsculas) evita directorios que difieran solo por mayúsculas (`Diagram/` vs `diagram/`): normaliza a minúsculas.
-
-## 26. Detalles de implementación útiles en POCs ([LAB])
-1. React: si un handler necesita `event.currentTarget` después de un `await`, captura la referencia antes (`const form = event.currentTarget`) o fallará de forma intermitente.
-2. POC multi-actor: FastAPI más React, con pruebas de backend, frontend, E2E en navegador, accesibilidad y build. Documenta la cobertura de requerimientos y los límites en un `REQUIREMENTS-COVERAGE.md`.
-3. Un caso puede traer un POC con un camino feliz por usuario: ejecútalo con las UI reales de cada actor.
-4. Estructura estándar de laboratorio nuevo: `agents/`, `core/`, `people/`, `reports/`, `requirements/`, `study-case/` en minúsculas, todo en inglés. Se puede extender con `design/` o una carpeta de implementación, pero sin reemplazar la base.
-
-## 27. Feedback del profesor sobre los labs (prioridad alta para el final) [CLASE]
-
-Cuatro mensajes. Cada uno se traduce en una regla de trabajo.
-
-### 27.1 Entender cuándo y qué escalar, y por qué
-Poner elementos no es arquitectura. Cada elemento que se añade para escalar o mejorar reliability debe responder: qué problema resuelve, qué métrica lo prueba, y si realmente aplica a ese componente. Pregunta del profesor: "¿un retry mejora o empeora la disponibilidad?"
-
-Prueba antes de añadir cualquier elemento (checklist de 5 preguntas):
-1. ¿Cuál es el bottleneck o la falla concreta, y con qué métrica se midió (P95, P99, CPU, availability)?
-2. ¿Qué tipo de problema es (cómputo, datos, I/O, red, concurrencia, falla)? El tipo decide el patrón (sección 13).
-3. ¿Este elemento ataca ese problema y no otro? Escalar algo que no es el cuello de botella no mejora nada.
-4. ¿Qué costo o riesgo trae (recursos, complejidad, consistencia, nuevo SPoF)?
-5. ¿Con qué prueba o fitness function verifico que mejoró?
-
-### 27.2 Cuándo cada patrón ayuda y cuándo daña
-Cada patrón tiene un "cuándo sí", un "cuándo no" y un riesgo. Usa esta tabla (la columna "riesgo" es derivación lógica de las definiciones de clase, no cita literal).
-
-| Patrón | Ayuda cuando | Daña o no aplica cuando |
-|---|---|---|
-| Retry | Falla transitoria (timeout puntual, blip de red). Mejora el éxito percibido y la reliability | La falla es sostenida o es saturación: N reintentos multiplican por N la carga y CPU/RAM sobre un servicio ya caído o saturado, empeoran latencia y pueden bajar la availability. Con pagos, riesgo de efecto duplicado. Mejora con exponential backoff, tope de N y DLQ (sección 22.5) |
-| Circuit Breaker | Dependencia que falla repetidamente: corta las llamadas, evita cascada y da tiempo de recuperarse | Antipatrón si solo oculta el problema: responde un fallback amigable y nadie ve que hay un problema de performance o de falla real. Un breaker abierto no es availability: solo evita propagar. Exige monitoreo y alertas cuando se abre, y un fallback con consecuencia de negocio definida |
-| Health Endpoints | Nodos que pueden quedar unhealthy y hay un load balancer que enrute | Sin load balancer ni réplicas no hay a dónde enrutar: el endpoint solo informa |
-| Load Balancer (más réplicas) | Cómputo saturado y app stateless | El bottleneck es la BD u otro recurso compartido: más app servers solo aumentan la presión sobre la BD. El LB solo es un nuevo SPoF si no es redundante |
-| Cache (aside, distribuido) | Data repetitiva o que cambia poco, consulta costosa, tasa de MISS aceptable | Datos volátiles, sensibles o de un solo uso. TTL mal elegido produce stale data o muchos MISS. Riesgo de thundering herd |
-| Cola asíncrona | Trabajo que nadie espera en pantalla, picos, desacople | Camino síncrono del critical path (el usuario espera la respuesta). No elimina un límite de capacidad sostenido: solo lo posterga |
-| Read Replicas | 80% o más del tráfico son lecturas | Escrituras dominantes. Introduce replication lag (read-your-writes, monotonic reads) |
-| Sharding | Datos desbalanceados por usuario y una sola BD no aguanta | Antes de cache y réplicas es prematuro. Complejidad de range queries y resharding |
-| Rate Limiter / Throttling | Recursos limitados y costosos, noisy neighbors | Rechazar con 429 a clientes legítimos si el límite está mal calculado. Calcúlalo con Load, Volume o Stress testing |
-| Bulkhead | Un cliente o caso edge puede hundir a los demás | Particiones mal dimensionadas dejan recursos ociosos |
-| Strangler / Facade | Migrar legacy sin riesgo de big bang | Doble mantenimiento y algoritmo de ruteo |
-
-Regla del profesor: aplica el patrón mínimo necesario y escala solo cuando logs, monitoring, dashboards y performance testing lo justifiquen (objetivo 7). Para cada patrón que propongas escribe en una línea: qué es, por qué aquí, qué riesgo trae.
-
-### 27.3 Requerimientos siempre junto al diagrama
-Toda arquitectura nace de una necesidad de negocio. Ninguna arquitectura existe sin requerimientos.
-1. Pon los requerimientos (RF y RNF, con ID) al costado del diagrama, visibles en el mismo lienzo o página. En el examen Excalidraw van dentro del mismo drawing (sección 23).
-2. Cada componente o decisión importante debe poder rastrearse a un requerimiento (trazabilidad, sección 2.1). Si un elemento no responde a ninguno, cuestiona si debe existir.
-3. Los RNF deben tener umbral medible (por ejemplo "P95 menor a 2 s", "99.9% de availability") para que las fitness functions los verifiquen.
-
-### 27.4 Tener claro quién es el usuario o cliente
-1. Antes de diseñar, declara quién es el usuario o cliente de la arquitectura, qué actores existen y cuál es su pain point. No uses "usuario" para todo: si en el caso se llaman Client Company y Leasing Company, usa esos nombres en todos los documentos.
-2. Distingue actor del dominio (con necesidades) de cuenta técnica o de control (segregación de funciones). Ver sección 24.1.
-3. Las decisiones se justifican con las necesidades de ese actor, y la carga (load) y las métricas se eligen según lo que ese actor hace.
-4. En ingeniería inversa de un diagrama sin documentar (examen), infiere los actores desde las interacciones y verifica que cada actor calce con sus flujos.
+1. ¿Tiene título con versión y sistema, requerimientos de referencia y leyenda de colores?
+2. ¿Cada caja tiene un nombre corto, único y una sola responsabilidad?
+3. ¿Los colores y formas son los de la leyenda y no se mezclan paletas?
+4. ¿El happy path se lee de izquierda a derecha, alineado y numerado?
+5. ¿Cada flecha tiene dirección, está anclada y lleva etiqueta cuando mueve un dato o un estado?
+6. ¿Los errores van en rojo y los éxitos en verde, y las decisiones tienen dos salidas rotuladas?
+7. ¿Se evitaron los cruces y las líneas de retorno rodean por abajo?
+8. ¿Las APIs externas están en verde y las BDs solo como persistencia (sin tecnología)?
+9. ¿Cada patrón tiene su motivo (bottleneck, SPoF o métrica) y solo hay patrones del curso?
+10. ¿Se puede leer al exportar a PDF y se revisó la ortografía?
